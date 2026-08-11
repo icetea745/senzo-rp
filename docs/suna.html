@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Roue suna</title>
+<style>
+  :root{
+    --size: 360px;
+    --pointer-size: 20px;
+  }
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:16px;
+    padding:24px;
+    background:#0f1724;
+    color:#e6eef8;
+    min-height:100vh;
+    box-sizing:border-box;
+  }
+
+  h1{ margin:0; font-size:1.25rem; }
+  .container{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+  }
+
+  .wheel-wrap{
+    position:relative;
+    width:var(--size);
+    height:var(--size);
+  }
+
+  .wheel{
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6), inset 0 4px 12px rgba(255,255,255,0.03);
+    transition: transform 5s cubic-bezier(.2,.9,.1,1);
+    transform: rotate(0deg);
+    position:relative;
+    overflow:visible;
+  }
+
+  /* labels container positioned on top of the wheel */
+  .labels {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+  }
+  .label{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform-origin: 0 0;
+    font-size:.85rem;
+    color: #071428;
+    font-weight:600;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.35);
+    user-select:none;
+    white-space:nowrap;
+    pointer-events:none;
+  }
+
+  /* centre */
+  .center {
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    width:110px;
+    height:110px;
+    border-radius:50%;
+    background: linear-gradient(180deg,#ffffff,#dbeafe);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#08203a;
+    font-weight:700;
+    box-shadow: 0 6px 14px rgba(2,6,23,0.45);
+  }
+
+  /* pointer at top */
+  .pointer {
+    position:absolute;
+    left:50%;
+    top:-10px;
+    transform:translateX(-50%);
+    width:0;
+    height:0;
+    border-left: var(--pointer-size) solid transparent;
+    border-right: var(--pointer-size) solid transparent;
+    border-bottom: calc(var(--pointer-size) * 1.2) solid #ef4444;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+  }
+
+  .controls{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  button{
+    background:#06b6d4;
+    color:#012a34;
+    border: none;
+    padding:10px 16px;
+    border-radius:8px;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow: 0 6px 14px rgba(2,6,23,0.3);
+  }
+  button:disabled{ opacity:0.5; cursor:default; }
+
+  .result{
+    min-height:1.4em;
+    font-size:1rem;
+  }
+
+  small.hint{ color:#9fb4c9; }
+  @media (max-width:420px){
+    :root{ --size:300px; }
+    .center{ width:90px; height:90px; }
+  }
+</style>
+</head>
+<body>
+  <h1>Roue "suna"</h1>
+  <div class="container">
+    <div class="wheel-wrap" aria-hidden="false">
+      <div class="pointer" id="pointer" aria-hidden="true"></div>
+      <div class="wheel" id="wheel" role="img" aria-label="Roue suna"></div>
+      <div class="labels" id="labels"></div>
+      <div class="center" id="centerLabel">suna</div>
+    </div>
+
+    <div class="controls">
+      <button id="spinBtn">Tourner</button>
+      <button id="resetBtn">Réinitialiser</button>
+    </div>
+
+    <div class="result" id="result">Prêt à tourner →</div>
+    <small class="hint">Clique sur "Tourner" pour faire tourner la roue. Modifie le tableau "segments" dans le script pour changer les options.</small>
+  </div>
+
+<script>
+/*
+  Roue "suna" - personnalise le tableau `segments` ci-dessous.
+  Logique:
+    - Construit un conic-gradient pour la roue.
+    - Place des labels autour.
+    - Au clic, on choisit un segment aléatoire puis calcule une rotation pour que la tranche choisie s'aligne sous le pointeur.
+*/
+
+const segments = [
+  "10€",
+  "Essai gratuit",
+  "Rien",
+  "50%",
+  "Rejouer",
+  "Carte cadeau",
+  "Mystère",
+  "Perdu"
+]; // modifie ici les valeurs et le nombre de segments
+
+const wheel = document.getElementById('wheel');
+const labelsContainer = document.getElementById('labels');
+const spinBtn = document.getElementById('spinBtn');
+const resetBtn = document.getElementById('resetBtn');
+const resultEl = document.getElementById('result');
+
+let isSpinning = false;
+let currentRotation = 0; // en degrés
+
+function buildWheel(){
+  const n = segments.length;
+  const angle = 360 / n;
+  // couleurs distribuées avec HSL
+  const colors = [];
+  for(let i=0;i<n;i++){
+    const hue = Math.round((i*360/n + 30) % 360);
+    colors.push(`hsl(${hue} 80% 60%)`);
+  }
+  // construire le conic-gradient
+  let gradientParts = [];
+  for(let i=0;i<n;i++){
+    const start = i*angle;
+    const end = (i+1)*angle;
+    gradientParts.push(`${colors[i]} ${start}deg ${end}deg`);
+  }
+  wheel.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+
+  // placer les labels
+  labelsContainer.innerHTML = '';
+  const r = (wheel.clientWidth/2) * 0.72; // rayon pour les labels
+  for(let i=0;i<n;i++){
+    const label = document.createElement('div');
+    label.className = 'label';
+    const midAngle = (i + 0.5) * angle; // degré
+    // positionner : on place un point à distance r, puis on tourne le label
+    const rad = (midAngle - 90) * (Math.PI/180); // -90 pour que 0deg soit top
+    const x = Math.cos(rad) * r;
+    const y = Math.sin(rad) * r;
+    label.style.left = `calc(50% + ${x}px)`;
+    label.style.top = `calc(50% + ${y}px)`;
+    // orientation pour être lisible (on inverse si nécessaire)
+    let rotation = midAngle;
+    // rendre lisible: si rotation entre 90 et 270, on inverse pour ne pas avoir le texte à l'envers
+    if(midAngle > 90 && midAngle < 270){
+      rotation = midAngle + 180;
+    }
+    label.style.transform = `translate(-50%,-50%) rotate(${rotation}deg)`;
+    label.textContent = segments[i];
+    labelsContainer.appendChild(label);
+  }
+}
+
+function getRandomInt(min, max){
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function spin(){
+  if(isSpinning) return;
+  isSpinning = true;
+  spinBtn.disabled = true;
+  resultEl.textContent = 'La roue tourne...';
+
+  const n = segments.length;
+  const angleSize = 360 / n;
+
+  // choisir un segment aléatoire
+  const chosenIndex = getRandomInt(0, n-1);
+
+  // calculer la rotation cible:
+  const midAngle = chosenIndex * angleSize + angleSize/2; // angle du milieu du segment
+  const extraSpins = getRandomInt(4,7); // nombre de tours complets
+  const jitter = (Math.random() - 0.5) * (angleSize * 0.6); // +/- 30% de la tranche
+  const finalDeg = extraSpins * 360 + (360 - midAngle) + jitter;
+
+  currentRotation = (currentRotation + finalDeg) % 360000;
+  const duration = 3000 + extraSpins * 400; // ms
+  wheel.style.transition = `transform ${duration}ms cubic-bezier(.12,.85,.32,1)`;
+  requestAnimationFrame(() => {
+    wheel.style.transform = `rotate(${currentRotation}deg)`;
+  });
+
+  const onEnd = () => {
+    wheel.style.transition = '';
+    const normalized = (360 - (currentRotation % 360) + 360) % 360; // 0..360
+    const index = Math.floor(normalized / angleSize) % n;
+    resultEl.textContent = `Résultat : ${segments[index]} (case #${index})`;
+    isSpinning = false;
+    spinBtn.disabled = false;
+    wheel.removeEventListener('transitionend', onEnd);
+  };
+
+  wheel.addEventListener('transitionend', onEnd);
+}
+
+function resetWheel(){
+  if(isSpinning) return;
+  currentRotation = 0;
+  wheel.style.transform = `rotate(0deg)`;
+  resultEl.textContent = 'Prêt à tourner →';
+}
+
+spinBtn.addEventListener('click', spin);
+resetBtn.addEventListener('click', resetWheel);
+
+// construire initialement
+buildWheel();
+
+// permettre redimensionnement des labels si la taille change
+window.addEventListener('resize', () => {
+  buildWheel();
+});
+</script>
+</body>
+</html>
